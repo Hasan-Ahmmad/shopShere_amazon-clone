@@ -1,17 +1,86 @@
+<?php
+
+// Get product information.
+$productId = (int) $product['id'];
+$productName = $product['name'];
+$productImage = $product['image'];
+$productPrice = $product['price'];
+$productStock = (int) $product['stock'];
+
+// Create the product details page URL.
+$productUrl = url('product.php?id=' . $productId);
+
+// Check whether an image exists.
+$hasImage = !empty($productImage);
+
+// Check whether the product is available.
+$isOutOfStock = $productStock < 1;
+
+?>
+
 <article class="product-card">
-    <a class="product-image" href="<?= e(url('product.php?id=' . $product['id'])) ?>">
-        <?php if (!empty($product['image'])): ?>
-            <img src="<?= e(url('uploads/' . $product['image'])) ?>" alt="<?= e($product['name']) ?>">
+
+    <!-- Product image -->
+    <a class="product-image" href="<?= e($productUrl) ?>">
+
+        <?php if ($hasImage): ?>
+
+            <img
+                src="<?= e(url('uploads/' . $productImage)) ?>"
+                alt="<?= e($productName) ?>"
+            >
+
         <?php else: ?>
-            <div class="image-placeholder">No image</div>
+
+            <div class="image-placeholder">
+                No image
+            </div>
+
         <?php endif; ?>
+
     </a>
+
+
+    <!-- Product information -->
     <div class="product-card-body">
-        <a class="product-name" href="<?= e(url('product.php?id=' . $product['id'])) ?>"><?= e($product['name']) ?></a>
-        <div class="price"><?= money($product['price']) ?></div>
-        <div class="muted small"><?= e($product['category_name'] ?? '') ?></div>
-        <button class="btn btn-primary add-to-cart" data-product-id="<?= (int)$product['id'] ?>" <?= (int)$product['stock'] < 1 ? 'disabled' : '' ?>>
-            <?= (int)$product['stock'] < 1 ? 'Out of stock' : 'Add to cart' ?>
+
+        <!-- Product name -->
+        <a class="product-name" href="<?= e($productUrl) ?>">
+            <?= e($productName) ?>
+        </a>
+
+
+        <!-- Product price -->
+        <div class="price">
+            <?= money($productPrice) ?>
+        </div>
+
+
+        <!-- Product category -->
+        <div class="muted small">
+            <?= e($product['category_name'] ?? '') ?>
+        </div>
+
+
+        <!-- Add to cart button -->
+        <button
+            class="btn btn-primary add-to-cart"
+            data-product-id="<?= $productId ?>"
+            <?= $isOutOfStock ? 'disabled' : '' ?>
+        >
+
+            <?php if ($isOutOfStock): ?>
+
+                Out of stock
+
+            <?php else: ?>
+
+                Add to cart
+
+            <?php endif; ?>
+
         </button>
+
     </div>
+
 </article>
