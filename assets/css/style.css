@@ -901,11 +901,11 @@ main, .main-content {
     background-color: #f5f5f5;
 }
 .site-footer {
-    background: #2e2e54;
+    background: rgb(235, 131, 40);
     color: #f5f5ff;
 }
 .site-footer .copyright {
-    background: #252547;
+    background: #322e2e;
     color: #c4c4dc;
     border-top-color: #46466d;
 }
