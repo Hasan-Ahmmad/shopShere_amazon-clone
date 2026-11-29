@@ -1,4 +1,4 @@
-# ShopSphere — PHP & MySQL E-commerce Course Project
+# ShopSphere — A amazon clone website for Web Programming course
 
 ShopSphere is an Amazon-inspired, beginner-readable e-commerce course project. It uses PHP, MySQL, HTML, CSS, JavaScript, jQuery and AJAX.
 
@@ -15,7 +15,7 @@ ShopSphere is an Amazon-inspired, beginner-readable e-commerce course project. I
 
 ## Requirements
 
-- XAMPP (Apache, PHP 8.1+ recommended, MySQL/MariaDB)
+- XAMPP (Apache, PHP, MySQL)
 - A modern browser
 - VS Code (optional)
 
@@ -39,12 +39,3 @@ ShopSphere is an Amazon-inspired, beginner-readable e-commerce course project. I
    UPDATE users SET role = 'admin' WHERE email = 'your-email@example.com';
    ```
 10. Sign out and sign back in. The Admin link should appear in the navigation.
-
-## Important notes
-
-- The SQL import includes sample categories and products. Sample products have no images; they display a neutral placeholder until an admin uploads product images.
-- Product images uploaded through the admin form are stored in `uploads/`. The folder is included in the project.
-- This is a local educational project, not a production-ready marketplace. It does not integrate a real payment gateway, email service, shipping provider or seller marketplace.
-- The app loads jQuery from the official jQuery CDN and Google Fonts from Google Fonts, so those visual enhancements need internet access. The main PHP/MySQL features run locally.
-- For production hosting, move secrets out of source code, use HTTPS, configure secure cookie settings, add rate limiting and logging, and review all security settings.
-
