@@ -1,20 +1,16 @@
-<?php
 
-// 1. Load configuration and helper functions.
+<?php
 
 require __DIR__ . '/config/config.php';
 require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/includes/mail.php';
 
-
-// 2. Check whether the user is already logged in.
-
+// CHECK WHETHER THE USER IS ALREADY LOGGED IN
 if (is_logged_in()) {
     redirect('');
 }
 
-
-// 3. Initialize page variables.
-
+// INITIALIZE PAGE VARIABLES
 $pageTitle = 'Create account';
 
 $errors = [];
@@ -25,31 +21,22 @@ $phone = '';
 $address = '';
 
 
-// 4. Process the form when it is submitted.
-
+// HANDLE REGISTRATION FORM
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // Verify the CSRF token.
     verify_csrf();
 
-
-    // 5. Collect submitted form values.
-
+    // GET FORM VALUES
     $name = trim($_POST['name'] ?? '');
-
     $email = strtolower(trim($_POST['email'] ?? ''));
-
     $phone = trim($_POST['phone'] ?? '');
-
     $address = trim($_POST['address'] ?? '');
 
     $password = $_POST['password'] ?? '';
-
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
 
-    // 6. Validate the submitted information.
-
+    // VALIDATE FORM VALUES
     if ($name === '') {
         $errors[] = 'Name is required.';
     }
@@ -67,8 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
-    // 7. Check whether the email already exists.
-
+    // CHECK WHETHER THE EMAIL ALREADY EXISTS
     if (!$errors) {
 
         $check = $pdo->prepare(
@@ -80,32 +66,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($check->fetch()) {
             $errors[] = 'An account with this email already exists.';
         }
-
     }
 
 
-    // 8. Insert the new user if there are no errors.
-
+    // CREATE AN INACTIVE ACCOUNT
     if (!$errors) {
-
-        $sql = '
-            INSERT INTO users
-            (name, email, phone, address, password_hash)
-            VALUES (?, ?, ?, ?, ?)
-        ';
-
-        $stmt = $pdo->prepare($sql);
-
-
-        // Hash the password before saving it.
 
         $passwordHash = password_hash(
             $password,
             PASSWORD_DEFAULT
         );
 
+        $sql = '
+            INSERT INTO users
+            (name, email, phone, address, password_hash, is_active)
+            VALUES (?, ?, ?, ?, ?, 0)
+        ';
 
-        // Execute the INSERT query.
+        $stmt = $pdo->prepare($sql);
 
         $stmt->execute([
             $name,
@@ -115,26 +93,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $passwordHash
         ]);
 
+        // GET THE NEW USER ID
+        $userId = (int) $pdo->lastInsertId();
 
-        // 9. Show a success message and redirect.
 
-        set_flash('Account created. You can now log in.');
+        // GENERATE A SIX-DIGIT OTP
+        $otp = (string) random_int(100000, 999999);
 
-        redirect('login.php');
+        // HASH THE OTP
+        $otpHash = password_hash($otp, PASSWORD_DEFAULT);
 
+        // SET OTP EXPIRATION TIME
+        $expiresAt = date('Y-m-d H:i:s', time() + 300);
+
+
+        // SAVE OTP IN DATABASE
+        $stmt = $pdo->prepare(
+            'INSERT INTO login_otps
+                (user_id, otp_hash, expires_at, attempts)
+             VALUES (?, ?, ?, 0)'
+        );
+
+        $stmt->execute([
+            $userId,
+            $otpHash,
+            $expiresAt
+        ]);
+
+
+        // SEND VERIFICATION EMAIL
+        if (sendOtpEmail($email, $otp)) {
+
+            // STORE PENDING REGISTRATION
+            $_SESSION['pending_registration_user_id'] = $userId;
+
+            // REDIRECT TO REGISTRATION VERIFICATION
+            redirect('verify_registration.php');
+
+        } else {
+
+            // DELETE INACTIVE ACCOUNT IF EMAIL SENDING FAILS
+            $stmt = $pdo->prepare(
+                'DELETE FROM users
+                 WHERE id = ? AND is_active = 0'
+            );
+
+            $stmt->execute([$userId]);
+
+            $errors[] = 'Unable to send verification email. Please try again.';
+        }
     }
-
 }
 
 
-// 10. Load the common header.
-
+// LOAD HEADER
 require __DIR__ . '/includes/header.php';
 
 ?>
-
-
-<!-- 11. Registration form -->
 
 <div class="auth-card">
 
@@ -142,21 +157,16 @@ require __DIR__ . '/includes/header.php';
 
     <h1>Create your account</h1>
 
-
-    <!-- Display validation errors -->
-
     <?php if ($errors): ?>
 
         <div class="alert alert-danger">
 
             <ul>
-
                 <?php foreach ($errors as $error): ?>
 
                     <li><?= e($error) ?></li>
 
                 <?php endforeach; ?>
-
             </ul>
 
         </div>
@@ -164,12 +174,7 @@ require __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
 
-    <!-- Registration form -->
-
     <form method="post" class="form-stack">
-
-
-        <!-- CSRF token -->
 
         <input
             type="hidden"
@@ -177,12 +182,8 @@ require __DIR__ . '/includes/header.php';
             value="<?= e(csrf_token()) ?>"
         >
 
-
-        <!-- Name -->
-
         <label>
             Full name
-
             <input
                 name="name"
                 required
@@ -190,12 +191,8 @@ require __DIR__ . '/includes/header.php';
             >
         </label>
 
-
-        <!-- Email -->
-
         <label>
             Email
-
             <input
                 type="email"
                 name="email"
@@ -204,33 +201,21 @@ require __DIR__ . '/includes/header.php';
             >
         </label>
 
-
-        <!-- Phone -->
-
         <label>
             Phone
-
             <input
                 name="phone"
                 value="<?= e($phone) ?>"
             >
         </label>
 
-
-        <!-- Address -->
-
         <label>
             Address
-
             <textarea name="address" rows="2"><?= e($address) ?></textarea>
         </label>
 
-
-        <!-- Password -->
-
         <label>
             Password
-
             <input
                 type="password"
                 name="password"
@@ -239,12 +224,8 @@ require __DIR__ . '/includes/header.php';
             >
         </label>
 
-
-        <!-- Confirm password -->
-
         <label>
             Confirm password
-
             <input
                 type="password"
                 name="confirm_password"
@@ -253,29 +234,19 @@ require __DIR__ . '/includes/header.php';
             >
         </label>
 
-
-        <!-- Submit button -->
-
         <button class="btn btn-primary btn-block">
             Create account
         </button>
 
     </form>
 
-
-    <!-- Link to login page -->
-
     <p class="form-note">
         Already registered?
-
         <a href="<?= e(url('login.php')) ?>">
             Sign in
         </a>
     </p>
 
 </div>
-
-
-<!-- 12. Load the common footer -->
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

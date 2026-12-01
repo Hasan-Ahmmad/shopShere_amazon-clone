@@ -1,9 +1,11 @@
+
 <?php
 
 require __DIR__ . '/config/config.php';
 require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/includes/mail.php';
 
-// If the user is already logged in, go to the homepage.
+// REDIRECT ALREADY LOGGED-IN USERS
 if (is_logged_in()) {
     redirect('');
 }
@@ -12,17 +14,15 @@ $pageTitle = 'Sign in';
 $error = '';
 
 
-// Handle the login form submission.
+// HANDLE LOGIN FORM
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     verify_csrf();
 
-    // Get email and password from the submitted form.
     $email = strtolower(trim($_POST['email'] ?? ''));
     $password = $_POST['password'] ?? '';
 
-
-    // Find an active user with this email.
+    // FIND ACTIVE USER
     $stmt = $pdo->prepare(
         'SELECT id, name, email, password_hash, role
          FROM users
@@ -34,37 +34,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = $stmt->fetch();
 
 
-    // Verify the password.
+    // CHECK PASSWORD
     if ($user && password_verify($password, $user['password_hash'])) {
 
-        // Create a new session ID after successful login.
-        session_regenerate_id(true);
+        // GENERATE SIX-DIGIT OTP
+        $otp = (string) random_int(100000, 999999);
 
-        // Do not keep the password hash in the session.
-        unset($user['password_hash']);
+        // HASH OTP
+        $otpHash = password_hash($otp, PASSWORD_DEFAULT);
 
-        // Store user information in the session.
-        $_SESSION['user'] = $user;
+        // SET OTP EXPIRATION TIME
+        $expiresAt = date('Y-m-d H:i:s', time() + 300);
 
-        // Show a welcome message on the next page.
-        set_flash('Welcome back, ' . $user['name'] . '!');
-
-        // Redirect based on the user's role.
-        redirect(
-            $user['role'] === 'admin'
-                ? 'admin/index.php'
-                : ''
+        // SAVE OTP IN DATABASE
+        $stmt = $pdo->prepare(
+            'INSERT INTO login_otps
+                (user_id, otp_hash, expires_at, attempts)
+             VALUES (?, ?, ?, 0)
+             ON DUPLICATE KEY UPDATE
+                otp_hash = VALUES(otp_hash),
+                expires_at = VALUES(expires_at),
+                attempts = 0,
+                created_at = CURRENT_TIMESTAMP'
         );
+
+        $stmt->execute([
+            $user['id'],
+            $otpHash,
+            $expiresAt
+        ]);
+
+        // SEND OTP EMAIL
+        if (sendOtpEmail($email, $otp)) {
+
+            // STORE PENDING USER ID
+            $_SESSION['pending_otp_user_id'] = $user['id'];
+
+            // REDIRECT TO OTP PAGE
+            redirect('verify_otp.php');
+
+        } else {
+
+            // REMOVE OTP IF EMAIL SENDING FAILS
+            $stmt = $pdo->prepare(
+                'DELETE FROM login_otps WHERE user_id = ?'
+            );
+
+            $stmt->execute([$user['id']]);
+
+            $error = 'Unable to send verification email. Please try again.';
+        }
 
     } else {
 
-        // Show an error if email or password is incorrect.
         $error = 'Incorrect email or password.';
     }
 }
 
 
-// Load the common header.
+// LOAD HEADER
 require __DIR__ . '/includes/header.php';
 
 ?>
@@ -75,7 +103,6 @@ require __DIR__ . '/includes/header.php';
 
     <h1>Sign in</h1>
 
-
     <?php if ($error): ?>
 
         <div class="alert alert-danger">
@@ -83,7 +110,6 @@ require __DIR__ . '/includes/header.php';
         </div>
 
     <?php endif; ?>
-
 
     <form method="post" class="form-stack">
 
@@ -95,12 +121,20 @@ require __DIR__ . '/includes/header.php';
 
         <label>
             Email
-            <input type="email" name="email" required>
+            <input
+                type="email"
+                name="email"
+                required
+            >
         </label>
 
         <label>
             Password
-            <input type="password" name="password" required>
+            <input
+                type="password"
+                name="password"
+                required
+            >
         </label>
 
         <button class="btn btn-primary btn-block">
@@ -108,7 +142,6 @@ require __DIR__ . '/includes/header.php';
         </button>
 
     </form>
-
 
     <p class="form-note">
         New to ShopSphere?
