@@ -130,11 +130,25 @@ require __DIR__ . '/includes/header.php';
 
         <label>
             Password
+
+        <div class="password-wrapper">
             <input
                 type="password"
                 name="password"
+                id="login-password"
                 required
             >
+
+            <button
+                type="button"
+                class="toggle-password"
+                data-target="login-password"
+            >
+                Show
+            </button>
+
+            </div>
+            
         </label>
 
         <button class="btn btn-primary btn-block">

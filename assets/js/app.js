@@ -166,4 +166,30 @@ $(document).ready(function () {
 
     }
 
+
+
+
+    // SHOW OR HIDE PASSWORD
+
+$(document).on('click', '.toggle-password', function () {
+
+    const button = $(this);
+    const targetId = button.data('target');
+
+    const passwordInput = $('#' + targetId);
+
+    if (passwordInput.attr('type') === 'password') {
+
+        passwordInput.attr('type', 'text');
+        button.text('Hide');
+
+    } else {
+
+        passwordInput.attr('type', 'password');
+        button.text('Show');
+
+    }
+
+});
+
 });

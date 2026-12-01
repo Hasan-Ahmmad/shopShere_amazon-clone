@@ -216,22 +216,50 @@ require __DIR__ . '/includes/header.php';
 
         <label>
             Password
-            <input
-                type="password"
-                name="password"
-                minlength="8"
-                required
-            >
+
+        <div class="password-wrapper">
+        <input
+            type="password"
+            name="password"
+            id="register-password"
+            minlength="8"
+            required
+        >
+
+        <button
+            type="button"
+            class="toggle-password"
+            data-target="register-password"
+        >
+            Show
+        </button>
+
+        </div>
+
         </label>
 
         <label>
-            Confirm password
-            <input
-                type="password"
-                name="confirm_password"
-                minlength="8"
-                required
-            >
+             Confirm password
+
+        <div class="password-wrapper">
+        <input
+            type="password"
+            name="confirm_password"
+            id="confirm-password"
+            minlength="8"
+            required
+        >
+
+        <button
+            type="button"
+            class="toggle-password"
+            data-target="confirm-password"
+        >
+            Show
+        </button> 
+
+        </div>
+        
         </label>
 
         <button class="btn btn-primary btn-block">
