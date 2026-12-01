@@ -1,3 +1,4 @@
+
 <?php
 
 require __DIR__ . '/config/config.php';
@@ -6,13 +7,11 @@ require __DIR__ . '/includes/functions.php';
 require_login();
 
 
-//  GET THE ORDER ID FROM THE URL
-
+// GET THE ORDER ID FROM THE URL
 $orderId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT) ?: 0;
 
 
-//  PREPARE THE ORDER QUERY
-
+// PREPARE THE ORDER QUERY
 $sql = '
     SELECT
         o.*,
@@ -25,7 +24,7 @@ $sql = '
 $queryParameters = [$orderId];
 
 
-
+// CUSTOMERS CAN ONLY VIEW THEIR OWN ORDERS
 if (!is_admin()) {
 
     $sql .= ' AND o.user_id = ?';
@@ -35,8 +34,7 @@ if (!is_admin()) {
 }
 
 
-//  EXECUTE THE ORDER QUERY
-
+// EXECUTE THE ORDER QUERY
 $stmt = $pdo->prepare($sql);
 
 $stmt->execute($queryParameters);
@@ -44,8 +42,7 @@ $stmt->execute($queryParameters);
 $order = $stmt->fetch();
 
 
-//  CHECK WHETHER THE ORDER EXISTS
-
+// CHECK WHETHER THE ORDER EXISTS
 if (!$order) {
 
     http_response_code(404);
@@ -55,8 +52,7 @@ if (!$order) {
 }
 
 
-//  RETRIEVE THE ORDER ITEMS
-
+// RETRIEVE THE ORDER ITEMS
 $itemQuery = $pdo->prepare(
     'SELECT *
      FROM order_items
@@ -68,8 +64,7 @@ $itemQuery->execute([$orderId]);
 $orderItems = $itemQuery->fetchAll();
 
 
-//  SET THE PAGE TITLE
-
+// SET THE PAGE TITLE
 $pageTitle = 'Order #' . $orderId;
 
 require __DIR__ . '/includes/header.php';
@@ -77,7 +72,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 
-<!--  DISPLAY ORDER INFORMATION -->
+<!-- DISPLAY ORDER INFORMATION -->
 
 <div class="page-title-row">
 
@@ -190,6 +185,22 @@ require __DIR__ . '/includes/header.php';
         Payment:
         <?= e($order['payment_method']) ?>
     </p>
+
+
+    <!-- DOWNLOAD PAYMENT SLIP -->
+
+    <?php if (!is_admin()): ?>
+
+        <a
+            class="btn btn-primary"
+            href="<?= e(url(
+                'download_payment_slip.php?id=' . (int) $order['id']
+            )) ?>"
+        >
+            Download Payment Slip (PDF)
+        </a>
+
+    <?php endif; ?>
 
 </div>
 
