@@ -61,3 +61,75 @@ function sendOtpEmail(string $recipientEmail, string $otp): bool
         return false;
     }
 }
+
+
+
+
+// SEND PAYMENT SLIP EMAIL
+function sendPaymentSlipEmail(
+    string $recipientEmail,
+    string $customerName,
+    int $orderId,
+    string $pdfContent
+): bool {
+
+    $mail = new PHPMailer(true);
+
+    try {
+
+        // SMTP SETTINGS
+        $mail->isSMTP();
+        $mail->Host = SMTP_HOST;
+        $mail->SMTPAuth = true;
+        $mail->Username = SMTP_USERNAME;
+        $mail->Password = SMTP_PASSWORD;
+        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port = SMTP_PORT;
+
+        // SENDER INFORMATION
+        $mail->setFrom(MAIL_FROM_EMAIL, MAIL_FROM_NAME);
+
+        // RECEIVER INFORMATION
+        $mail->addAddress($recipientEmail, $customerName);
+
+        // EMAIL CONTENT
+        $mail->isHTML(true);
+        $mail->Subject = 'ShopSphere - Payment Slip for Order #' . $orderId;
+
+        $mail->Body = "
+            <h2>Thank you for shopping with ShopSphere!</h2>
+
+            <p>Hello " . htmlspecialchars($customerName, ENT_QUOTES, 'UTF-8') . ",</p>
+
+            <p>Your order has been placed successfully.</p>
+
+            <p>Your payment slip for Order <strong>#" . $orderId . "</strong>
+            is attached to this email as a PDF.</p>
+
+            <p>Thank you for choosing ShopSphere.</p>
+        ";
+
+        $mail->AltBody =
+            "Hello {$customerName}, your order #{$orderId} has been placed successfully. Your payment slip is attached.";
+
+        // ATTACH PAYMENT SLIP PDF
+        $mail->addStringAttachment(
+            $pdfContent,
+            'ShopSphere-Payment-Slip-' . $orderId . '.pdf',
+            'base64',
+            'application/pdf'
+        );
+
+        // SEND EMAIL
+        $mail->send();
+
+        return true;
+
+    } catch (Exception $e) {
+
+        error_log('ShopSphere payment slip email error: ' . $mail->ErrorInfo);
+
+        return false;
+    }
+}
+

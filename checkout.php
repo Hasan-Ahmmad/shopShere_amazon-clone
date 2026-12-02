@@ -1,7 +1,10 @@
+
 <?php
 
 require __DIR__ . '/config/config.php';
 require __DIR__ . '/includes/functions.php';
+require __DIR__ . '/includes/payment_slip.php';
+require __DIR__ . '/includes/mail.php';
 
 require_login();
 
@@ -10,7 +13,7 @@ $pageTitle = 'Checkout';
 $user = current_user();
 
 
-//  GET THE CUSTOMER'S CART ITEMS
+// GET THE CUSTOMER'S CART ITEMS
 
 $items = get_cart_items($pdo, (int) $user['id']);
 
@@ -20,7 +23,7 @@ if (!$items) {
 }
 
 
-//  CALCULATE THE CART SUBTOTAL
+// CALCULATE THE CART SUBTOTAL
 
 $subtotal = 0;
 
@@ -29,14 +32,14 @@ foreach ($items as $item) {
 }
 
 
-//  INITIALIZE FORM DATA AND ERRORS
+// INITIALIZE FORM DATA AND ERRORS
 
 $errors = [];
 
 $address = $user['address'] ?? '';
 
 
-//  PROCESS THE CHECKOUT FORM
+// PROCESS THE CHECKOUT FORM
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -49,17 +52,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
 
-    //  CREATE THE ORDER IF VALIDATION PASSES
+    // CREATE THE ORDER IF VALIDATION PASSES
 
     if (!$errors) {
 
         try {
 
-            // Start a database transaction.
+            // START DATABASE TRANSACTION
+
             $pdo->beginTransaction();
 
 
-            // Get the latest cart and product information.
+            // GET THE LATEST CART AND PRODUCT INFORMATION
+
             $locked = $pdo->prepare(
                 'SELECT
                     p.id,
@@ -83,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
 
-            //  VALIDATE STOCK AND CALCULATE TOTAL
+            // VALIDATE STOCK AND CALCULATE TOTAL
 
             $total = 0;
 
@@ -98,12 +103,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 }
 
-                $total += (float) $row['price'] * (int) $row['quantity'];
+                $total += (float) $row['price'] *
+                          (int) $row['quantity'];
 
             }
 
 
-            //  INSERT THE MAIN ORDER
+            // INSERT THE MAIN ORDER
 
             $order = $pdo->prepare(
                 "INSERT INTO orders
@@ -121,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $orderId = (int) $pdo->lastInsertId();
 
 
-            //  PREPARE ORDER ITEM AND STOCK QUERIES
+            // PREPARE ORDER ITEM AND STOCK QUERIES
 
             $orderItem = $pdo->prepare(
                 'INSERT INTO order_items
@@ -137,11 +143,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
 
-            //  SAVE ORDER ITEMS AND REDUCE STOCK
+            // SAVE ORDER ITEMS AND REDUCE STOCK
 
             foreach ($fresh as $row) {
 
-                // Save this product in the order_items table.
+                // SAVE THIS PRODUCT IN THE ORDER
+
                 $orderItem->execute([
                     $orderId,
                     $row['id'],
@@ -151,7 +158,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
 
-                // Reduce the product's available stock.
+                // REDUCE PRODUCT STOCK
+
                 $stockUpdate->execute([
                     $row['quantity'],
                     $row['id'],
@@ -170,7 +178,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
 
-            //  CLEAR THE CUSTOMER'S CART
+            // CLEAR THE CUSTOMER'S CART
 
             $clear = $pdo->prepare(
                 'DELETE FROM cart_items WHERE user_id = ?'
@@ -178,28 +186,86 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $clear->execute([$user['id']]);
 
-            //  CONFIRM THE TRANSACTION
+
+            // CONFIRM THE DATABASE TRANSACTION
 
             $pdo->commit();
 
 
-            // Show success message and redirect.
-            set_flash('Your order has been placed successfully.');
+            // GENERATE PAYMENT SLIP AND SEND EMAIL
+
+            try {
+
+                $pdfContent = generatePaymentSlipPdf(
+                    $pdo,
+                    $orderId,
+                    (int) $user['id']
+                );
+
+
+                // SEND PAYMENT SLIP TO CUSTOMER EMAIL
+
+                $emailSent = sendPaymentSlipEmail(
+                    $user['email'],
+                    $user['name'],
+                    $orderId,
+                    $pdfContent
+                );
+
+
+                if ($emailSent) {
+
+                    set_flash(
+                        'Your order has been placed successfully. Payment slip sent to your email.'
+                    );
+
+                } else {
+
+                    set_flash(
+                        'Your order was placed successfully, but the payment slip email could not be sent. You can download it from your orders.',
+                        'warning'
+                    );
+
+                }
+
+            } catch (Throwable $emailError) {
+
+                // LOG EMAIL OR PDF GENERATION ERROR
+
+                error_log(
+                    'Payment slip generation error: ' .
+                    $emailError->getMessage()
+                );
+
+                set_flash(
+                    'Your order was placed successfully, but the payment slip could not be generated. You can download it from your orders.',
+                    'warning'
+                );
+
+            }
+
+
+            // REDIRECT TO ORDER DETAILS
 
             redirect('order.php?id=' . $orderId);
 
 
         } catch (Throwable $ex) {
 
-            // Undo database changes if anything failed.
+            // ROLL BACK DATABASE CHANGES IF NECESSARY
+
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
 
             if ($ex instanceof PDOException) {
+
                 $errors[] = 'Could not place your order. Please try again.';
+
             } else {
+
                 $errors[] = $ex->getMessage();
+
             }
 
         }
@@ -209,7 +275,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 
-//  DISPLAY THE CHECKOUT PAGE
+// DISPLAY THE CHECKOUT PAGE
 
 require __DIR__ . '/includes/header.php';
 
@@ -297,7 +363,8 @@ require __DIR__ . '/includes/header.php';
 
                 <strong>
                     <?= money(
-                        (float) $item['price'] * (int) $item['quantity']
+                        (float) $item['price'] *
+                        (int) $item['quantity']
                     ) ?>
                 </strong>
 
