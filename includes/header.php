@@ -1,18 +1,14 @@
 <?php
 
-// Get the temporary message, if one exists.
+// GET THE TEMPORARY MESSAGE, IF ONE EXISTS.
 $flash = get_flash();
 
-// Get all product categories from the database.
+// GET PRODUCT CATEGORIES.
 $categoriesForNav = get_categories($pdo);
 
-// Check whether a user is logged in.
+// GET THE CURRENT LOGIN STATE AND USER.
 $loggedIn = is_logged_in();
-
-// Get the current user's information.
 $user = current_user();
-
-// Check whether the current user is an administrator.
 $admin = is_admin();
 
 ?>
@@ -23,148 +19,130 @@ $admin = is_admin();
 <head>
 
     <meta charset="utf-8">
-
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
-
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <title>
-        <?= e($pageTitle ?? APP_NAME) ?> | <?= e(APP_NAME) ?>
-    </title>
+    <title><?= e($pageTitle ?? APP_NAME) ?> | <?= e(APP_NAME) ?></title>
 
-    <!-- Connect CSS -->
+    <!-- EXISTING STYLESHEET -->
     <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
 
-    <!-- Load jQuery -->
+    <!-- NEW STRUCTURAL DESIGN STYLESHEET -->
+    <link rel="stylesheet" href="<?= e(url('assets/css/professional-layout.css')) ?>">
+
+    <!-- LOAD JQUERY -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
-    <!-- Load our JavaScript -->
+    <!-- LOAD PROJECT JAVASCRIPT -->
     <script defer src="<?= e(url('assets/js/app.js')) ?>"></script>
 
 </head>
 
 <body data-base-url="<?= e(BASE_URL) ?>">
 
-<header class="site-header">
+<header class="ss-site-header">
 
-    <div class="topbar container">
+    <div class="ss-header-main">
 
-        <!-- ShopSphere logo -->
-        <a class="brand" href="<?= e(url()) ?>">
-            Shop<span>Sphere</span>
-        </a>
+        <div class="ss-header-inner">
 
+            <!-- BRAND -->
+            <a class="ss-brand" href="<?= e(url()) ?>" aria-label="ShopSphere home">
+                Shop<span>Sphere</span>
+            </a>
 
-        <!-- Product search form -->
-        <form
-            class="search-form"
-            action="<?= e(url('products.php')) ?>"
-            method="get"
-        >
-
-            <input
-                type="search"
-                name="q"
-                placeholder="Search products..."
-                value="<?= e($_GET['q'] ?? '') ?>"
+            <!-- PRODUCT SEARCH -->
+            <form
+                class="ss-search"
+                action="<?= e(url('products.php')) ?>"
+                method="get"
+                role="search"
             >
+                <span class="ss-search-icon" aria-hidden="true">⌕</span>
 
-            <button type="submit" aria-label="Search">
-                Search
-            </button>
+                <input
+                    type="search"
+                    name="q"
+                    placeholder="Search for products..."
+                    value="<?= e($_GET['q'] ?? '') ?>"
+                    aria-label="Search products"
+                >
 
-        </form>
+                <button type="submit">Search</button>
+            </form>
 
+            <!-- ACCOUNT ACTIONS -->
+            <nav class="ss-account-nav" aria-label="Account navigation">
 
-        <!-- Account navigation -->
-        <nav class="account-nav">
+                <?php if ($loggedIn): ?>
 
-            <?php if ($loggedIn): ?>
+                    <div class="ss-user-greeting">
+                        <span class="ss-user-label">SIGNED IN AS</span>
+                        <strong><?= e($user['name']) ?></strong>
+                    </div>
 
-                <span class="welcome">
-                    Hi, <?= e($user['name']) ?>
-                </span>
+                    <a href="<?= e(url('orders.php')) ?>">My orders</a>
 
-                <a href="<?= e(url('orders.php')) ?>">
-                    My orders
-                </a>
+                    <?php if ($admin): ?>
+                        <a href="<?= e(url('admin/index.php')) ?>">Admin</a>
+                    <?php endif; ?>
 
-                <?php if ($admin): ?>
+                    <a href="<?= e(url('logout.php')) ?>">Logout</a>
 
-                    <a href="<?= e(url('admin/index.php')) ?>">
-                        Admin
+                <?php else: ?>
+
+                    <a href="<?= e(url('login.php')) ?>">Sign in</a>
+
+                    <a class="ss-register-link" href="<?= e(url('register.php')) ?>">
+                        Create account
                     </a>
 
                 <?php endif; ?>
 
-                <a href="<?= e(url('logout.php')) ?>">
-                    Logout
+                <a class="ss-cart-link" href="<?= e(url('cart.php')) ?>">
+                    <span aria-hidden="true">▢</span>
+                    <span>Cart</span>
+                    <b id="cart-count"><?= cart_count($pdo) ?></b>
                 </a>
 
-            <?php else: ?>
+            </nav>
 
-                <a href="<?= e(url('login.php')) ?>">
-                    Sign in
-                </a>
-
-                <a href="<?= e(url('register.php')) ?>">
-                    Register
-                </a>
-
-            <?php endif; ?>
-
-
-            <!-- Shopping cart -->
-            <a class="cart-link" href="<?= e(url('cart.php')) ?>">
-
-                Cart
-
-                <b id="cart-count">
-                    <?= cart_count($pdo) ?>
-                </b>
-
-            </a>
-
-        </nav>
+        </div>
 
     </div>
 
 
-    <!-- Product category navigation -->
-    <div class="category-bar">
+    <!-- CATEGORY NAVIGATION -->
+    <div class="ss-category-navigation">
 
-        <div class="container category-links">
+        <nav class="ss-category-inner" aria-label="Product categories">
 
-            <a href="<?= e(url('products.php')) ?>">
-                All products
+            <a class="ss-all-products-link" href="<?= e(url('products.php')) ?>">
+                Browse all
             </a>
 
             <?php foreach ($categoriesForNav as $category): ?>
 
-                <a href="<?= e(url('products.php?category=' . $category['id'])) ?>">
+                <a href="<?= e(url('products.php?category=' . (int) $category['id'])) ?>">
                     <?= e($category['name']) ?>
                 </a>
 
             <?php endforeach; ?>
 
-        </div>
+        </nav>
 
     </div>
 
 </header>
 
 
-<!-- Main page content starts here -->
-<main class="container main-content">
+<main class="ss-main container">
 
-
-    <!-- Display temporary messages -->
+    <!-- FLASH MESSAGE -->
     <?php if ($flash): ?>
 
         <div class="alert alert-<?= e($flash['type']) ?>">
-
             <?= e($flash['message']) ?>
-
         </div>
 
     <?php endif; ?>
