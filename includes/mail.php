@@ -4,18 +4,46 @@
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
+
 // LOAD PHPMailer FILES
+
 require_once __DIR__ . '/../PHPMailer/src/Exception.php';
 require_once __DIR__ . '/../PHPMailer/src/PHPMailer.php';
 require_once __DIR__ . '/../PHPMailer/src/SMTP.php';
 
-// LOAD SMTP CONFIGURATION
-require_once __DIR__ . '/../config/mail.php';
+
+// LOAD SMTP CONFIGURATION IF AVAILABLE
+
+$mailConfigFile = __DIR__ . '/../config/mail.php';
+
+if (file_exists($mailConfigFile)) {
+    require_once $mailConfigFile;
+}
+
+
+// CHECK WHETHER SMTP CONFIGURATION IS AVAILABLE
+
+function isMailConfigured(): bool
+{
+    return
+        defined('SMTP_HOST') &&
+        defined('SMTP_USERNAME') &&
+        defined('SMTP_PASSWORD') &&
+        defined('SMTP_PORT') &&
+        defined('MAIL_FROM_EMAIL') &&
+        defined('MAIL_FROM_NAME');
+}
 
 
 // SEND OTP EMAIL
+
 function sendOtpEmail(string $recipientEmail, string $otp): bool
 {
+    if (!isMailConfigured()) {
+        error_log('ShopSphere: SMTP configuration is missing.');
+        return false;
+    }
+
     $mail = new PHPMailer(true);
 
     try {
@@ -47,7 +75,8 @@ function sendOtpEmail(string $recipientEmail, string $otp): bool
             <p>If you did not request this code, ignore this email.</p>
         ";
 
-        $mail->AltBody = "Your ShopSphere verification code is: {$otp}. It expires in 5 minutes.";
+        $mail->AltBody =
+            "Your ShopSphere verification code is: {$otp}. It expires in 5 minutes.";
 
         // SEND EMAIL
         $mail->send();
@@ -63,15 +92,19 @@ function sendOtpEmail(string $recipientEmail, string $otp): bool
 }
 
 
-
-
 // SEND PAYMENT SLIP EMAIL
+
 function sendPaymentSlipEmail(
     string $recipientEmail,
     string $customerName,
     int $orderId,
     string $pdfContent
 ): bool {
+
+    if (!isMailConfigured()) {
+        error_log('ShopSphere: SMTP configuration is missing.');
+        return false;
+    }
 
     $mail = new PHPMailer(true);
 
@@ -132,4 +165,3 @@ function sendPaymentSlipEmail(
         return false;
     }
 }
-
